@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Bartchez Store</string>
+    <string name="action_refresh">Odśwież</string>
+    <string name="action_settings">Ustawienia</string>
+    <string name="action_install">Zainstaluj</string>
+    <string name="action_update">Aktualizuj</string>
+    <string name="action_open">Otwórz</string>
+    <string name="action_reinstall">Przeinstaluj</string>
+    <string name="action_cancel">Anuluj</string>
+    <string name="action_details">Szczegóły</string>
+    <string name="status_installed">Zainstalowana</string>
+    <string name="status_update">Dostępna aktualizacja</string>
+    <string name="status_not_installed">Nowa aplikacja</string>
+    <string name="status_no_apk">Brak pliku APK</string>
+    <string name="empty_state_title">Brak aplikacji do wyświetlenia</string>
+    <string name="empty_state_subtitle">Dodaj plik .apk do GitHub Releases w repozytorium lub odśwież listę.</string>
+</resources>
