@@ -134,6 +134,7 @@ class GitHubRepository {
         val htmlUrl = repo.optString("html_url", "")
         val isPrivate = repo.optBoolean("private", false)
         val pushedAt = repo.optString("pushed_at", "")
+        val defaultBranch = repo.optString("default_branch", "main").ifBlank { "main" }
 
         val releasesResp = runCatching {
             httpGet("https://api.github.com/repos/$repoFullName/releases?per_page=5", token)
@@ -193,6 +194,31 @@ class GitHubRepository {
             }
         }
 
+        // Fallback: check if any .apk file is committed directly in the repository tree
+        val treeApkAssets = findCommittedApksInTree(
+            repoFullName = repoFullName,
+            defaultBranch = defaultBranch,
+            pushedAt = pushedAt,
+            token = token,
+            remainingRef = remainingRef,
+            limitRef = limitRef
+        )
+        if (treeApkAssets.isNotEmpty()) {
+            return RepoAppItem(
+                repoName = repoName,
+                repoFullName = repoFullName,
+                repoDescription = description,
+                repoHtmlUrl = htmlUrl,
+                isPrivate = isPrivate,
+                pushedAt = pushedAt,
+                releaseName = repoName.replace('_', ' ').replace('-', ' '),
+                releaseTag = defaultBranch,
+                releaseBody = "Plik APK bezpośrednio w repozytorium ($defaultBranch).",
+                releasePublishedAt = pushedAt,
+                apkAssets = treeApkAssets
+            )
+        }
+
         return RepoAppItem(
             repoName = repoName,
             repoFullName = repoFullName,
@@ -206,6 +232,58 @@ class GitHubRepository {
             releasePublishedAt = "",
             apkAssets = emptyList()
         )
+    }
+
+    private fun findCommittedApksInTree(
+        repoFullName: String,
+        defaultBranch: String,
+        pushedAt: String,
+        token: String,
+        remainingRef: AtomicReference<Int?>,
+        limitRef: AtomicReference<Int?>
+    ): List<ApkAsset> {
+        val treeResp = runCatching {
+            httpGet(
+                "https://api.github.com/repos/$repoFullName/git/trees/$defaultBranch?recursive=1",
+                token
+            )
+        }.getOrNull() ?: return emptyList()
+
+        treeResp.rateLimitRemaining?.let { remainingRef.set(it) }
+        treeResp.rateLimitLimit?.let { limitRef.set(it) }
+        if (treeResp.code != 200) return emptyList()
+
+        val treeJson = runCatching { JSONObject(treeResp.body).optJSONArray("tree") }.getOrNull()
+            ?: return emptyList()
+
+        val results = mutableListOf<ApkAsset>()
+        for (i in 0 until treeJson.length()) {
+            val entry = treeJson.getJSONObject(i)
+            if (entry.optString("type", "") != "blob") continue
+            val path = entry.optString("path", "")
+            if (!path.endsWith(".apk", ignoreCase = true)) continue
+
+            val fileName = path.substringAfterLast('/')
+            val sha = entry.optString("sha", "")
+            val encodedPath = path.split('/').joinToString("/") { segment ->
+                URLEncoder.encode(segment, "UTF-8").replace("+", "%20")
+            }
+            val rawUrl = "https://raw.githubusercontent.com/$repoFullName/$defaultBranch/$encodedPath"
+            val apiUrl = "https://api.github.com/repos/$repoFullName/contents/$encodedPath?ref=$defaultBranch"
+            val stableId = (sha.hashCode().toLong() and 0x7fffffffL) + 1L
+
+            results.add(
+                ApkAsset(
+                    id = stableId,
+                    name = fileName,
+                    sizeBytes = entry.optLong("size", 0L),
+                    browserDownloadUrl = rawUrl,
+                    apiUrl = apiUrl,
+                    updatedAt = pushedAt
+                )
+            )
+        }
+        return results
     }
 
     private fun httpGet(urlString: String, token: String): HttpResponse {

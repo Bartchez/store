@@ -116,6 +116,11 @@ class MainActivity : AppCompatActivity() {
         if (rawCatalog.isNotEmpty()) {
             reapplyLocalStateAndRender()
         }
+        // Auto-check GitHub for new repos if last refresh was over 5 minutes ago
+        val elapsedMs = System.currentTimeMillis() - prefs.lastRefreshMillis
+        if (elapsedMs > AUTO_REFRESH_INTERVAL_MS && !swipeRefresh.isRefreshing) {
+            refreshFromGitHub(showSpinner = false)
+        }
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -241,8 +246,7 @@ class MainActivity : AppCompatActivity() {
         when (item.installStatus) {
             InstallStatus.INSTALLED -> openInstalledApp(item)
             InstallStatus.NOT_INSTALLED, InstallStatus.UPDATE_AVAILABLE -> {
-                val asset = item.primaryApk ?: return
-                startDownloadAndInstall(item, asset)
+                chooseApkAndInstall(item)
             }
             InstallStatus.NO_APK -> Unit
         }
@@ -252,10 +256,25 @@ class MainActivity : AppCompatActivity() {
         when (item.installStatus) {
             InstallStatus.UPDATE_AVAILABLE -> openInstalledApp(item)
             InstallStatus.INSTALLED -> {
-                val asset = item.primaryApk ?: return
-                startDownloadAndInstall(item, asset)
+                chooseApkAndInstall(item)
             }
             else -> Unit
+        }
+    }
+
+    private fun chooseApkAndInstall(item: RepoAppItem) {
+        if (item.apkAssets.size > 1) {
+            val names = item.apkAssets.map { "${it.name} (${AppAdapter.formatSize(it.sizeBytes)})" }.toTypedArray()
+            AlertDialog.Builder(this)
+                .setTitle("Wybierz plik APK (${item.displayName})")
+                .setItems(names) { _, which ->
+                    startDownloadAndInstall(item, item.apkAssets[which])
+                }
+                .setNegativeButton("Anuluj", null)
+                .show()
+        } else {
+            val asset = item.primaryApk ?: return
+            startDownloadAndInstall(item, asset)
         }
     }
 
@@ -463,5 +482,9 @@ class MainActivity : AppCompatActivity() {
             }
             .setNegativeButton("Anuluj", null)
             .show()
+    }
+
+    companion object {
+        private const val AUTO_REFRESH_INTERVAL_MS = 5 * 60 * 1000L
     }
 }

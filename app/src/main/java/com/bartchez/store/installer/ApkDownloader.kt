@@ -169,7 +169,12 @@ class ApkDownloader(
                 readTimeout = 60_000
                 setRequestProperty("User-Agent", "BartchezStore-Android")
                 if (isGitHubApi && useApiAsset) {
-                    setRequestProperty("Accept", "application/octet-stream")
+                    val acceptHeader = if (currentUrl.contains("/contents/")) {
+                        "application/vnd.github.raw"
+                    } else {
+                        "application/octet-stream"
+                    }
+                    setRequestProperty("Accept", acceptHeader)
                     if (token.isNotBlank()) {
                         setRequestProperty("Authorization", "Bearer $token")
                     }
