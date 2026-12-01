@@ -78,8 +78,8 @@ class AppMatcher(
         // 3. Self-update match
         val normRepo = normalize(item.repoName)
         val normDisplay = normalize(item.displayName)
-        if (normRepo in setOf("bartchezstore", "carstore", "repozytorium", "radiostore") ||
-            normDisplay == "bartchezstore"
+        if (normRepo in setOf("store", "bartchezstore", "carstore", "repozytorium", "radiostore") ||
+            normDisplay in setOf("store", "bartchezstore")
         ) {
             byPackage[BuildConfig.APPLICATION_ID]?.let { return it }
         }

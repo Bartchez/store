@@ -27,7 +27,7 @@ class StorePrefs(context: Context) {
         }
 
     var showReposWithoutApk: Boolean
-        get() = prefs.getBoolean(KEY_SHOW_WITHOUT_APK, false)
+        get() = prefs.getBoolean(KEY_SHOW_WITHOUT_APK, true)
         set(value) {
             prefs.edit().putBoolean(KEY_SHOW_WITHOUT_APK, value).apply()
         }
